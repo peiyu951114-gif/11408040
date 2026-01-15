@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>終極密碼 - 數字猜謎挑戰</title>
+    <!-- 引入 Tailwind CSS 進行快速樣式設計 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts 字型 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+    <!-- 引入 Canvas Confetti 用於慶祝特效 -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        /* 自定義搖晃動畫，用於錯誤輸入時 */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .shake {
+            animation: shake 0.3s ease-in-out;
+        }
+        /* 隱藏數字輸入框的上下箭頭 */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4">
+
+    <!-- 遊戲主卡片容器 -->
+    <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full text-center relative overflow-hidden transition-all duration-300 transform hover:scale-[1.01]">
+        
+        <!-- 標題區域 -->
+        <div class="mb-6">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">🔢 終極密碼</h1>
+            <p class="text-gray-500 text-sm">猜一個 <span id="min-range">1</span> 到 <span id="max-range">100</span> 之間的數字</p>
+        </div>
+
+        <!-- 遊戲狀態顯示 -->
+        <div class="mb-6">
+            <div class="flex justify-between text-sm font-bold text-gray-600 mb-2 bg-gray-100 p-3 rounded-lg">
+                <span>嘗試次數: <span id="attempts" class="text-indigo-600">0</span></span>
+                <span>最佳紀錄: <span id="high-score" class="text-green-600">-</span></span>
+            </div>
+            <!-- 提示訊息框 -->
+            <div id="message-box" class="h-16 flex items-center justify-center text-lg font-bold text-gray-700 transition-all duration-300">
+                請輸入數字開始挑戰！
+            </div>
+        </div>
+
+        <!-- 輸入與按鈕區域 -->
+        <div id="game-controls" class="space-y-4">
+            <input type="number" id="guess-input" 
+                class="w-full text-center text-3xl font-bold py-3 border-2 border-gray-300 rounded-xl focus:border-indigo-500 focus:outline-none transition-colors text-gray-700 placeholder-gray-300" 
+                placeholder="?" min="1" max="100">
+            
+            <button onclick="checkGuess()" id="guess-btn"
+                class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-xl shadow-lg transform transition active:scale-95 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-opacity-50">
+                猜測確認
+            </button>
+        </div>
+
+        <!-- 重新開始按鈕 (預設隱藏) -->
+        <button onclick="resetGame()" id="restart-btn" 
+            class="hidden w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-xl shadow-lg mt-4 transform transition active:scale-95">
+            再玩一次 🔄
+        </button>
+
+        <!-- 猜測歷史紀錄 -->
+        <div class="mt-8 border-t pt-4">
+            <p class="text-xs text-gray-400 uppercase tracking-wider mb-2">猜測紀錄</p>
+            <div id="history-list" class="flex flex-wrap justify-center gap-2 max-h-24 overflow-y-auto">
+                <!-- 歷史紀錄徽章會插入這裡 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 遊戲變數初始化
+        let targetNumber;
+        let attempts = 0;
+        let gameActive = true;
+        let min = 1;
+        let max = 100;
+        
+        // DOM 元素選取
+        const input = document.getElementById('guess-input');
+        const messageBox = document.getElementById('message-box');
+        const attemptsDisplay = document.getElementById('attempts');
+        const historyList = document.getElementById('history-list');
+        const restartBtn = document.getElementById('restart-btn');
+        const guessBtn = document.getElementById('guess-btn');
+        const gameControls = document.getElementById('game-controls');
+        const highScoreDisplay = document.getElementById('high-score');
+
+        // 從 LocalStorage 讀取最佳紀錄
+        const savedHighScore = localStorage.getItem('numberGameHighScore');
+        if (savedHighScore) {
+            highScoreDisplay.innerText = savedHighScore;
+        }
+
+        // 初始化遊戲
+        function initGame() {
+            targetNumber = Math.floor(Math.random() * 100) + 1;
+            attempts = 0;
+            gameActive = true;
+            attemptsDisplay.innerText = '0';
+            messageBox.innerText = '請輸入數字開始挑戰！';
+            messageBox.className = 'h-16 flex items-center justify-center text-lg font-bold text-gray-700';
+            historyList.innerHTML = '';
+            input.value = '';
+            input.disabled = false;
+            
+            gameControls.classList.remove('hidden');
+            restartBtn.classList.add('hidden');
+            
+            // 聚焦輸入框
+            input.focus();
+            console.log("作弊模式：答案是 " + targetNumber); // 開發者可以在 Console 看到答案
+        }
+
+        // 檢查猜測邏輯
+        function checkGuess() {
+            if (!gameActive) return;
+
+            const userGuess = parseInt(input.value);
+
+            // 驗證輸入
+            if (isNaN(userGuess) || userGuess < 1 || userGuess > 100) {
+                showMessage('⚠️ 請輸入 1 到 100 之間的有效數字', 'text-red-500');
+                shakeInput();
+                return;
+            }
+
+            attempts++;
+            attemptsDisplay.innerText = attempts;
+
+            // 判斷大小
+            if (userGuess === targetNumber) {
+                handleWin();
+            } else {
+                let hint = userGuess > targetNumber ? '太大了！📉' : '太小了！📈';
+                showMessage(hint, 'text-orange-500');
+                addToHistory(userGuess, userGuess > targetNumber ? 'down' : 'up');
+                input.value = '';
+                input.focus();
+            }
+        }
+
+        // 處理獲勝
+        function handleWin() {
+            gameActive = false;
+            showMessage(`🎉 恭喜！答案就是 ${targetNumber}！`, 'text-green-600 text-xl');
+            input.disabled = true;
+            
+            // UI 切換
+            gameControls.classList.add('hidden');
+            restartBtn.classList.remove('hidden');
+
+            // 紀錄最佳成績
+            if (!savedHighScore || attempts < parseInt(savedHighScore)) {
+                localStorage.setItem('numberGameHighScore', attempts);
+                highScoreDisplay.innerText = attempts;
+                showMessage(`🎉 新紀錄！只用了 ${attempts} 次！`, 'text-green-600 text-xl');
+            }
+
+            // 施放慶祝特效
+            fireConfetti();
+        }
+
+        // 顯示訊息輔助函式
+        function showMessage(text, colorClass) {
+            messageBox.innerText = text;
+            // 重置 class 並保留基礎排版，然後加入新的顏色
+            messageBox.className = `h-16 flex items-center justify-center font-bold transition-all duration-300 ${colorClass}`;
+        }
+
+        // 輸入框搖晃動畫
+        function shakeInput() {
+            input.classList.add('shake');
+            setTimeout(() => input.classList.remove('shake'), 300);
+        }
+
+        // 新增歷史紀錄
+        function addToHistory(num, direction) {
+            const badge = document.createElement('span');
+            // 根據方向決定箭頭
+            const arrow = direction === 'up' ? '⬆️' : '⬇️';
+            badge.className = `px-3 py-1 bg-gray-100 rounded-full text-sm font-medium text-gray-600 border border-gray-200`;
+            badge.innerHTML = `${num} ${arrow}`;
+            historyList.prepend(badge); // 最新的顯示在最前面
+        }
+
+        // 慶祝特效 (Confetti)
+        function fireConfetti() {
+            var duration = 3 * 1000;
+            var animationEnd = Date.now() + duration;
+            var defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+            var random = function(min, max) {
+                return Math.random() * (max - min) + min;
+            }
+
+            var interval = setInterval(function() {
+                var timeLeft = animationEnd - Date.now();
+
+                if (timeLeft <= 0) {
+                    return clearInterval(interval);
+                }
+
+                var particleCount = 50 * (timeLeft / duration);
+                // 隨機從左右兩側發射
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: random(0.1, 0.3), y: Math.random() - 0.2 } }));
+                confetti(Object.assign({}, defaults, { particleCount, origin: { x: random(0.7, 0.9), y: Math.random() - 0.2 } }));
+            }, 250);
+        }
+
+        // 重置遊戲
+        function resetGame() {
+            initGame();
+        }
+
+        // 綁定 Enter 鍵事件
+        input.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') {
+                checkGuess();
+            }
+        });
+
+        // 啟動遊戲
+        initGame();
+
+    </script>
+</body>
+</html>
